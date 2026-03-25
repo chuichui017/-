@@ -1,0 +1,775 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>专业口播提词器</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background: #1a1a1a;
+            color: #e0e0e0;
+            overflow: hidden;
+        }
+
+        /* 编辑模式 */
+        .editor-mode {
+            display: flex;
+            height: 100vh;
+        }
+
+        .editor-mode.hidden {
+            display: none;
+        }
+
+        /* 左侧控制面板 */
+        .control-panel {
+            width: 320px;
+            background: #252525;
+            padding: 24px;
+            overflow-y: auto;
+            border-right: 1px solid #333;
+        }
+
+        .control-panel h1 {
+            font-size: 24px;
+            margin-bottom: 24px;
+            color: #fff;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .control-group {
+            margin-bottom: 24px;
+        }
+
+        .control-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-size: 13px;
+            color: #aaa;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .control-group select,
+        .control-group input[type="range"] {
+            width: 100%;
+        }
+
+        select {
+            background: #333;
+            color: #e0e0e0;
+            border: 1px solid #444;
+            padding: 10px;
+            border-radius: 6px;
+            font-size: 14px;
+            cursor: pointer;
+        }
+
+        select:focus {
+            outline: none;
+            border-color: #4a9eff;
+        }
+
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            height: 6px;
+            background: #444;
+            border-radius: 3px;
+            outline: none;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            background: #4a9eff;
+            cursor: pointer;
+            border-radius: 50%;
+        }
+
+        input[type="range"]::-moz-range-thumb {
+            width: 18px;
+            height: 18px;
+            background: #4a9eff;
+            cursor: pointer;
+            border-radius: 50%;
+            border: none;
+        }
+
+        .range-value {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 6px;
+            font-size: 12px;
+            color: #888;
+        }
+
+        .range-value .current {
+            color: #4a9eff;
+            font-weight: 600;
+        }
+
+        .toggle-container {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .toggle {
+            position: relative;
+            width: 48px;
+            height: 26px;
+            background: #444;
+            border-radius: 13px;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+
+        .toggle.active {
+            background: #4a9eff;
+        }
+
+        .toggle::after {
+            content: '';
+            position: absolute;
+            top: 3px;
+            left: 3px;
+            width: 20px;
+            height: 20px;
+            background: white;
+            border-radius: 50%;
+            transition: transform 0.3s;
+        }
+
+        .toggle.active::after {
+            transform: translateX(22px);
+        }
+
+        .toggle-label {
+            font-size: 14px;
+        }
+
+        .start-button {
+            width: 100%;
+            padding: 16px;
+            background: linear-gradient(135deg, #4a9eff 0%, #3b7dd6 100%);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            box-shadow: 0 4px 12px rgba(74, 158, 255, 0.3);
+        }
+
+        .start-button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 16px rgba(74, 158, 255, 0.4);
+        }
+
+        .start-button:active {
+            transform: translateY(0);
+        }
+
+        .shortcuts {
+            background: #2a2a2a;
+            padding: 16px;
+            border-radius: 8px;
+            margin-top: 24px;
+        }
+
+        .shortcuts h3 {
+            font-size: 13px;
+            color: #aaa;
+            margin-bottom: 12px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .shortcut-item {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+            font-size: 13px;
+        }
+
+        .shortcut-key {
+            background: #3a3a3a;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-family: monospace;
+            color: #4a9eff;
+        }
+
+        /* 右侧编辑区 */
+        .editor-area {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            padding: 24px;
+        }
+
+        .editor-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+        }
+
+        .editor-header h2 {
+            font-size: 18px;
+            color: #fff;
+        }
+
+        .word-count {
+            font-size: 14px;
+            color: #888;
+        }
+
+        .word-count span {
+            color: #4a9eff;
+            font-weight: 600;
+            margin-left: 4px;
+        }
+
+        textarea {
+            flex: 1;
+            background: #2a2a2a;
+            color: #e0e0e0;
+            border: 1px solid #3a3a3a;
+            border-radius: 8px;
+            padding: 20px;
+            font-size: 16px;
+            line-height: 1.8;
+            resize: none;
+            outline: none;
+        }
+
+        textarea::placeholder {
+            color: #555;
+        }
+
+        /* 提词模式 */
+        .prompter-mode {
+            display: none;
+            width: 100vw;
+            height: 100vh;
+            background: #000;
+            position: relative;
+        }
+
+        .prompter-mode.active {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .prompter-container {
+            position: relative;
+            background: #000;
+            overflow: hidden;
+        }
+
+        .prompter-container.mirror {
+            transform: scaleX(-1);
+        }
+
+        /* 比例样式 */
+        .ratio-16-9 {
+            aspect-ratio: 16 / 9;
+            width: 90vw;
+            max-height: 90vh;
+        }
+
+        .ratio-9-16 {
+            aspect-ratio: 9 / 16;
+            height: 90vh;
+            max-width: 90vw;
+        }
+
+        .ratio-4-3 {
+            aspect-ratio: 4 / 3;
+            width: 80vw;
+            max-height: 90vh;
+        }
+
+        .ratio-1-1 {
+            aspect-ratio: 1 / 1;
+            width: 70vw;
+            max-width: 70vh;
+        }
+
+        .text-container {
+            position: absolute;
+            width: 100%;
+            padding: 0 40px;
+            transition: transform 0.05s linear;
+        }
+
+        .text-line {
+            padding: 20px 0;
+            text-align: center;
+            line-height: 1.6;
+            position: relative;
+        }
+
+        .text-line.highlight::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -40px;
+            right: -40px;
+            height: 100%;
+            background: rgba(255, 235, 59, 0.15);
+            border-top: 2px solid rgba(255, 235, 59, 0.5);
+            border-bottom: 2px solid rgba(255, 235, 59, 0.5);
+        }
+
+        .center-line {
+            position: absolute;
+            top: 50%;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background: transparent;
+            pointer-events: none;
+        }
+
+        .controls-overlay {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 12px;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 12px 20px;
+            border-radius: 8px;
+            backdrop-filter: blur(10px);
+        }
+
+        .control-btn {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: white;
+            padding: 8px 16px;
+            border-radius: 6px;
+            font-size: 13px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .control-btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        .control-btn.active {
+            background: #4a9eff;
+            border-color: #4a9eff;
+        }
+
+        .status-indicator {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 8px 16px;
+            border-radius: 6px;
+            font-size: 12px;
+            color: #4a9eff;
+            backdrop-filter: blur(10px);
+        }
+
+        .status-indicator.paused {
+            color: #ffa726;
+        }
+    </style>
+</head>
+<body>
+    <!-- 编辑模式 -->
+    <div class="editor-mode" id="editorMode">
+        <div class="control-panel">
+            <h1>📺 提词器设置</h1>
+
+            <div class="control-group">
+                <label>画面比例</label>
+                <select id="aspectRatio">
+                    <option value="16-9">16:9 横屏（推荐）</option>
+                    <option value="9-16">9:16 竖屏</option>
+                    <option value="4-3">4:3 标准</option>
+                    <option value="1-1">1:1 正方形</option>
+                </select>
+            </div>
+
+            <div class="control-group">
+                <label>滚动速度</label>
+                <input type="range" id="speedSlider" min="1" max="10" value="3" step="0.5">
+                <div class="range-value">
+                    <span>慢</span>
+                    <span class="current" id="speedValue">3.0</span>
+                    <span>快</span>
+                </div>
+            </div>
+
+            <div class="control-group">
+                <label>字体大小</label>
+                <input type="range" id="fontSlider" min="20" max="80" value="36" step="2">
+                <div class="range-value">
+                    <span>小</span>
+                    <span class="current" id="fontValue">36px</span>
+                    <span>大</span>
+                </div>
+            </div>
+
+            <div class="control-group">
+                <label>镜像翻转</label>
+                <div class="toggle-container">
+                    <div class="toggle" id="mirrorToggle"></div>
+                    <span class="toggle-label">对镜录制模式</span>
+                </div>
+            </div>
+
+            <div class="control-group">
+                <button class="start-button" id="startButton">
+                    🎬 开始提词
+                </button>
+            </div>
+
+            <div class="shortcuts">
+                <h3>快捷键</h3>
+                <div class="shortcut-item">
+                    <span>暂停/继续</span>
+                    <span class="shortcut-key">Space</span>
+                </div>
+                <div class="shortcut-item">
+                    <span>退出全屏</span>
+                    <span class="shortcut-key">ESC</span>
+                </div>
+                <div class="shortcut-item">
+                    <span>加速</span>
+                    <span class="shortcut-key">↑</span>
+                </div>
+                <div class="shortcut-item">
+                    <span>减速</span>
+                    <span class="shortcut-key">↓</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="editor-area">
+            <div class="editor-header">
+                <h2>📝 编辑文稿</h2>
+                <div class="word-count">
+                    字数统计: <span id="charCount">0</span>
+                </div>
+            </div>
+            <textarea id="scriptInput" placeholder="在这里输入你的口播文稿...
+
+例如：
+大家好，我是主播XXX
+今天给大家分享一个非常实用的技巧
+相信看完这个视频
+你一定会有所收获
+
+记得点赞关注哦！"></textarea>
+        </div>
+    </div>
+
+    <!-- 提词模式 -->
+    <div class="prompter-mode" id="prompterMode">
+        <div class="status-indicator" id="statusIndicator">● 滚动中</div>
+        <div class="prompter-container" id="prompterContainer">
+            <div class="center-line"></div>
+            <div class="text-container" id="textContainer"></div>
+        </div>
+        <div class="controls-overlay">
+            <button class="control-btn active" id="playPauseBtn">⏸ 暂停</button>
+            <button class="control-btn" id="exitBtn">✕ 退出</button>
+        </div>
+    </div>
+
+    <script>
+        // 状态管理
+        let state = {
+            isPlaying: false,
+            isPaused: false,
+            speed: 3,
+            fontSize: 36,
+            mirror: false,
+            aspectRatio: '16-9',
+            scrollPosition: 0,
+            animationId: null,
+            scriptText: ''
+        };
+
+        // DOM 元素
+        const editorMode = document.getElementById('editorMode');
+        const prompterMode = document.getElementById('prompterMode');
+        const scriptInput = document.getElementById('scriptInput');
+        const charCount = document.getElementById('charCount');
+        const speedSlider = document.getElementById('speedSlider');
+        const speedValue = document.getElementById('speedValue');
+        const fontSlider = document.getElementById('fontSlider');
+        const fontValue = document.getElementById('fontValue');
+        const mirrorToggle = document.getElementById('mirrorToggle');
+        const aspectRatio = document.getElementById('aspectRatio');
+        const startButton = document.getElementById('startButton');
+        const prompterContainer = document.getElementById('prompterContainer');
+        const textContainer = document.getElementById('textContainer');
+        const playPauseBtn = document.getElementById('playPauseBtn');
+        const exitBtn = document.getElementById('exitBtn');
+        const statusIndicator = document.getElementById('statusIndicator');
+
+        // 初始化
+        function init() {
+            loadSettings();
+            updateCharCount();
+            attachEventListeners();
+        }
+
+        // 加载设置
+        function loadSettings() {
+            const saved = localStorage.getItem('prompter-settings');
+            if (saved) {
+                const settings = JSON.parse(saved);
+                state.speed = settings.speed || 3;
+                state.fontSize = settings.fontSize || 36;
+                state.mirror = settings.mirror || false;
+                state.aspectRatio = settings.aspectRatio || '16-9';
+
+                speedSlider.value = state.speed;
+                speedValue.textContent = state.speed.toFixed(1);
+                fontSlider.value = state.fontSize;
+                fontValue.textContent = state.fontSize + 'px';
+                aspectRatio.value = state.aspectRatio;
+                if (state.mirror) mirrorToggle.classList.add('active');
+            }
+
+            const savedScript = localStorage.getItem('prompter-script');
+            if (savedScript) {
+                scriptInput.value = savedScript;
+            }
+        }
+
+        // 保存设置
+        function saveSettings() {
+            localStorage.setItem('prompter-settings', JSON.stringify({
+                speed: state.speed,
+                fontSize: state.fontSize,
+                mirror: state.mirror,
+                aspectRatio: state.aspectRatio
+            }));
+            localStorage.setItem('prompter-script', scriptInput.value);
+        }
+
+        // 事件监听
+        function attachEventListeners() {
+            // 文本输入
+            scriptInput.addEventListener('input', () => {
+                updateCharCount();
+                saveSettings();
+            });
+
+            // 速度调整
+            speedSlider.addEventListener('input', (e) => {
+                state.speed = parseFloat(e.target.value);
+                speedValue.textContent = state.speed.toFixed(1);
+                saveSettings();
+            });
+
+            // 字体大小
+            fontSlider.addEventListener('input', (e) => {
+                state.fontSize = parseInt(e.target.value);
+                fontValue.textContent = state.fontSize + 'px';
+                saveSettings();
+            });
+
+            // 镜像翻转
+            mirrorToggle.addEventListener('click', () => {
+                state.mirror = !state.mirror;
+                mirrorToggle.classList.toggle('active');
+                saveSettings();
+            });
+
+            // 比例选择
+            aspectRatio.addEventListener('change', (e) => {
+                state.aspectRatio = e.target.value;
+                saveSettings();
+            });
+
+            // 开始提词
+            startButton.addEventListener('click', startPrompter);
+
+            // 提词模式控制
+            playPauseBtn.addEventListener('click', togglePlayPause);
+            exitBtn.addEventListener('click', exitPrompter);
+
+            // 键盘快捷键
+            document.addEventListener('keydown', handleKeyboard);
+        }
+
+        // 更新字数统计
+        function updateCharCount() {
+            const text = scriptInput.value;
+            const count = text.replace(/\s/g, '').length;
+            charCount.textContent = count;
+        }
+
+        // 开始提词
+        function startPrompter() {
+            state.scriptText = scriptInput.value.trim();
+            if (!state.scriptText) {
+                alert('请先输入文稿内容');
+                return;
+            }
+
+            // 准备文本
+            const lines = state.scriptText.split('\n').filter(line => line.trim());
+            textContainer.innerHTML = '';
+
+            lines.forEach((line, index) => {
+                const div = document.createElement('div');
+                div.className = 'text-line';
+                div.textContent = line;
+                div.style.fontSize = state.fontSize + 'px';
+                div.style.color = '#fff';
+                textContainer.appendChild(div);
+            });
+
+            // 设置容器样式
+            prompterContainer.className = 'prompter-container ratio-' + state.aspectRatio;
+            if (state.mirror) {
+                prompterContainer.classList.add('mirror');
+            }
+
+            // 重置滚动位置
+            state.scrollPosition = prompterContainer.clientHeight;
+            textContainer.style.transform = `translateY(${state.scrollPosition}px)`;
+
+            // 切换模式
+            editorMode.classList.add('hidden');
+            prompterMode.classList.add('active');
+
+            // 开始滚动
+            state.isPlaying = true;
+            state.isPaused = false;
+            startScrolling();
+        }
+
+        // 开始滚动
+        function startScrolling() {
+            if (!state.isPlaying) return;
+
+            function scroll() {
+                if (!state.isPaused && state.isPlaying) {
+                    state.scrollPosition -= state.speed * 0.5;
+                    textContainer.style.transform = `translateY(${state.scrollPosition}px)`;
+
+                    // 更新高亮
+                    updateHighlight();
+
+                    // 检查是否滚动到底
+                    if (state.scrollPosition < -textContainer.clientHeight) {
+                        state.scrollPosition = prompterContainer.clientHeight;
+                    }
+                }
+
+                state.animationId = requestAnimationFrame(scroll);
+            }
+
+            scroll();
+        }
+
+        // 更新高亮行
+        function updateHighlight() {
+            const containerCenter = prompterContainer.clientHeight / 2;
+            const lines = textContainer.querySelectorAll('.text-line');
+
+            lines.forEach(line => {
+                const rect = line.getBoundingClientRect();
+                const containerRect = prompterContainer.getBoundingClientRect();
+                const lineCenter = rect.top + rect.height / 2 - containerRect.top;
+
+                if (Math.abs(lineCenter - containerCenter) < rect.height / 2) {
+                    line.classList.add('highlight');
+                } else {
+                    line.classList.remove('highlight');
+                }
+            });
+        }
+
+        // 暂停/继续
+        function togglePlayPause() {
+            state.isPaused = !state.isPaused;
+
+            if (state.isPaused) {
+                playPauseBtn.textContent = '▶ 继续';
+                playPauseBtn.classList.remove('active');
+                statusIndicator.textContent = '⏸ 已暂停';
+                statusIndicator.classList.add('paused');
+            } else {
+                playPauseBtn.textContent = '⏸ 暂停';
+                playPauseBtn.classList.add('active');
+                statusIndicator.textContent = '● 滚动中';
+                statusIndicator.classList.remove('paused');
+            }
+        }
+
+        // 退出提词
+        function exitPrompter() {
+            state.isPlaying = false;
+            if (state.animationId) {
+                cancelAnimationFrame(state.animationId);
+            }
+
+            prompterMode.classList.remove('active');
+            editorMode.classList.remove('hidden');
+        }
+
+        // 键盘控制
+        function handleKeyboard(e) {
+            if (!state.isPlaying) return;
+
+            switch(e.code) {
+                case 'Space':
+                    e.preventDefault();
+                    togglePlayPause();
+                    break;
+                case 'Escape':
+                    e.preventDefault();
+                    exitPrompter();
+                    break;
+                case 'ArrowUp':
+                    e.preventDefault();
+                    state.speed = Math.min(10, state.speed + 0.5);
+                    speedSlider.value = state.speed;
+                    speedValue.textContent = state.speed.toFixed(1);
+                    saveSettings();
+                    break;
+                case 'ArrowDown':
+                    e.preventDefault();
+                    state.speed = Math.max(1, state.speed - 0.5);
+                    speedSlider.value = state.speed;
+                    speedValue.textContent = state.speed.toFixed(1);
+                    saveSettings();
+                    break;
+            }
+        }
+
+        // 启动应用
+        init();
+    </script>
+</body>
+</html>
